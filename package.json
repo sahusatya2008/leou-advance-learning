@@ -25,6 +25,7 @@
     "test:resilience": "tsx --tsconfig scripts/tsconfig.json scripts/test-platform-resilience.ts",
     "test:landing": "tsx --tsconfig scripts/tsconfig.json scripts/test-landing.ts",
     "test:chess:board": "tsx --tsconfig scripts/tsconfig.json scripts/test-chess-board-ui.ts",
+    "test:simmulations": "tsx --tsconfig scripts/tsconfig.json scripts/test-simmulations.ts",
     "test:login": "tsx --tsconfig scripts/tsconfig.json scripts/test-login-recovery.ts",
     "report:login": "tsx --tsconfig scripts/tsconfig.json scripts/report-login-failures.ts",
     "check:data": "tsx --tsconfig scripts/tsconfig.json scripts/check-data-integrity.ts"

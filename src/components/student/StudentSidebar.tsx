@@ -18,6 +18,7 @@ import {
   LogOut,
   Gamepad2,
   Swords,
+  CircuitBoard,
 } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { MobileNav } from "@/components/shell/MobileNav";
@@ -32,6 +33,7 @@ const nav = [
   { href: "/dashboard/tests", label: "Tests", icon: FlaskConical },
   { href: "/dashboard/practicals", label: "Practicals", icon: Code2 },
   { href: "/dashboard/learn", label: "Courses", icon: Box },
+  { href: "/dashboard/simmulations", label: "Simmulations", icon: CircuitBoard },
   { href: "/dashboard/games", label: "Code Games", icon: Gamepad2 },
   { href: "/dashboard/chess", label: "Leou Chess", icon: Swords },
   { href: "/dashboard/results", label: "Results", icon: BarChart3 },

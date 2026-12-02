@@ -79,7 +79,18 @@ ENV NEXT_TELEMETRY_DISABLED=1
 WORKDIR /app
 
 COPY package.json package-lock.json* ./
-RUN npm ci --ignore-scripts
+# The npm registry can drop a tarball mid-transfer over a home connection, which
+# aborts the whole build on ECONNRESET. npm keeps its cache between attempts, so
+# retrying resumes from what already landed instead of downloading everything
+# again — the same pattern used for apt and pip above.
+RUN for attempt in 1 2 3 4 5; do \
+      echo "npm ci attempt $attempt/5"; \
+      npm ci --ignore-scripts \
+        --fetch-retries=5 --fetch-retry-mintimeout=2000 \
+        --fetch-retry-maxtimeout=60000 --fetch-timeout=600000 && break; \
+      if [ "$attempt" = "5" ]; then echo "npm ci failed after 5 attempts"; exit 1; fi; \
+      echo "attempt $attempt failed, retrying with warm cache in 15s"; sleep 15; \
+    done
 
 COPY . .
 RUN npx prisma generate && npm run build
