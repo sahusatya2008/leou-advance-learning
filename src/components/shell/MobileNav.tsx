@@ -7,11 +7,22 @@ import { X } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { cn } from "@/lib/utils";
 
+export type NavChildItem = {
+  href: string;
+  label: string;
+  icon?: React.ComponentType<{ className?: string }>;
+};
+
 export type NavItem = {
   href: string;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
   exact?: boolean;
+  /**
+   * Always-visible sub-items. Used for labs that must be reachable in one tap
+   * instead of hiding behind the parent page.
+   */
+  children?: NavChildItem[];
 };
 
 /**
@@ -106,21 +117,57 @@ export function MobileNav({ items, title }: { items: NavItem[]; title: string })
             </div>
             <nav className="flex-1 space-y-1 overflow-y-auto p-3">
               {items.map((item) => {
-                const active = isActive(item);
+                const childActive =
+                  item.children?.some(
+                    (child) =>
+                      pathname === child.href ||
+                      pathname.startsWith(`${child.href}/`),
+                  ) ?? false;
+                const active = !childActive && isActive(item);
                 return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    aria-current={active ? "page" : undefined}
-                    onClick={() => setOpen(false)}
-                    className={cn(
-                      "flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
-                      active ? "bg-primary/15 text-primary" : "text-muted-foreground hover:bg-secondary hover:text-foreground"
-                    )}
-                  >
-                    <item.icon className="h-4 w-4 shrink-0" />
-                    {item.label}
-                  </Link>
+                  <div key={item.href}>
+                    <Link
+                      href={item.href}
+                      aria-current={active ? "page" : undefined}
+                      onClick={() => setOpen(false)}
+                      className={cn(
+                        "flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                        active ? "bg-primary/15 text-primary" : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+                      )}
+                    >
+                      <item.icon className="h-4 w-4 shrink-0" />
+                      {item.label}
+                    </Link>
+                    {item.children?.length ? (
+                      <div className="mb-1 ml-6 space-y-1 border-l border-border pl-3">
+                        {item.children.map((child) => {
+                          const ChildIcon = child.icon;
+                          const childActive = pathname === child.href || pathname.startsWith(`${child.href}/`);
+                          return (
+                            <Link
+                              key={child.href}
+                              href={child.href}
+                              aria-current={childActive ? "page" : undefined}
+                              onClick={() => setOpen(false)}
+                              className={cn(
+                                "flex min-h-10 items-center gap-2 rounded-lg px-2.5 py-2 text-[13px] font-medium transition-colors",
+                                childActive
+                                  ? "bg-primary/15 text-primary"
+                                  : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+                              )}
+                            >
+                              {ChildIcon ? (
+                                <ChildIcon className="h-3.5 w-3.5 shrink-0" />
+                              ) : (
+                                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-current opacity-60" />
+                              )}
+                              {child.label}
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    ) : null}
+                  </div>
                 );
               })}
             </nav>

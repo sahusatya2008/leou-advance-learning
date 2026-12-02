@@ -19,6 +19,7 @@ import {
   Gamepad2,
   Swords,
   CircuitBoard,
+  Binary,
 } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { MobileNav } from "@/components/shell/MobileNav";
@@ -33,7 +34,18 @@ const nav = [
   { href: "/dashboard/tests", label: "Tests", icon: FlaskConical },
   { href: "/dashboard/practicals", label: "Practicals", icon: Code2 },
   { href: "/dashboard/learn", label: "Courses", icon: Box },
-  { href: "/dashboard/simmulations", label: "Simmulations", icon: CircuitBoard },
+  {
+    href: "/dashboard/simmulations",
+    label: "Simmulations",
+    icon: CircuitBoard,
+    children: [
+      {
+        href: "/dashboard/simmulations/logic-gates",
+        label: "Logic Gates",
+        icon: Binary,
+      },
+    ],
+  },
   { href: "/dashboard/games", label: "Code Games", icon: Gamepad2 },
   { href: "/dashboard/chess", label: "Leou Chess", icon: Swords },
   { href: "/dashboard/results", label: "Results", icon: BarChart3 },
@@ -64,23 +76,63 @@ export function StudentSidebar() {
         </div>
         <nav className="flex-1 space-y-1 overflow-y-auto p-3">
           {nav.map((item) => {
-            const active = item.exact
-              ? pathname === item.href
-              : pathname.startsWith(item.href);
+            const childActive =
+              item.children?.some(
+                (child) =>
+                  pathname === child.href ||
+                  pathname.startsWith(`${child.href}/`),
+              ) ?? false;
+            const active =
+              !childActive &&
+              (item.exact
+                ? pathname === item.href
+                : pathname.startsWith(item.href));
             return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={cn(
-                  "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
-                  active
-                    ? "bg-primary/15 text-primary"
-                    : "text-muted-foreground hover:bg-secondary hover:text-foreground",
-                )}
-              >
-                <item.icon className="h-4 w-4" />
-                {item.label}
-              </Link>
+              <div key={item.href}>
+                <Link
+                  href={item.href}
+                  aria-current={active ? "page" : undefined}
+                  className={cn(
+                    "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                    active
+                      ? "bg-primary/15 text-primary"
+                      : "text-muted-foreground hover:bg-secondary hover:text-foreground",
+                  )}
+                >
+                  <item.icon className="h-4 w-4" />
+                  {item.label}
+                </Link>
+                {item.children?.length ? (
+                  <div className="mb-1 ml-5 space-y-1 border-l border-border pl-2">
+                    {item.children.map((child) => {
+                      const ChildIcon = child.icon;
+                      const isChildActive =
+                        pathname === child.href ||
+                        pathname.startsWith(`${child.href}/`);
+                      return (
+                        <Link
+                          key={child.href}
+                          href={child.href}
+                          aria-current={isChildActive ? "page" : undefined}
+                          className={cn(
+                            "flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-[13px] font-medium transition-colors",
+                            isChildActive
+                              ? "bg-primary/15 text-primary"
+                              : "text-muted-foreground hover:bg-secondary hover:text-foreground",
+                          )}
+                        >
+                          {ChildIcon ? (
+                            <ChildIcon className="h-3.5 w-3.5 shrink-0" />
+                          ) : (
+                            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-current opacity-60" />
+                          )}
+                          {child.label}
+                        </Link>
+                      );
+                    })}
+                  </div>
+                ) : null}
+              </div>
             );
           })}
         </nav>

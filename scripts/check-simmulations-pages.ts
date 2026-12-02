@@ -24,6 +24,10 @@ async function main() {
     const headers = { Cookie: `${SESSION_COOKIE}=${session.token}` };
     const pages = [
       {
+        path: "/dashboard",
+        needles: ["Simmulations", "Logic Gates"],
+      },
+      {
         path: "/dashboard/simmulations",
         needles: ["Simmulations", "Logic Gates", "Open to all", "Learn by building"],
       },
