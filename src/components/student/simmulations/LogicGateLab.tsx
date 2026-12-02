@@ -13,6 +13,7 @@ import Link from "next/link";
 import {
   ArrowLeft,
   ArrowRight,
+  Binary,
   BookOpen,
   CheckCircle2,
   CircuitBoard,
@@ -30,6 +31,7 @@ import {
   Zap,
 } from "lucide-react";
 import { Scene3D } from "@/components/learning/Scene3D";
+import { GateBody, GateIcon } from "@/components/student/simmulations/GateGlyphs";
 import {
   LESSONS,
   getLesson,
@@ -43,6 +45,7 @@ import {
   circuitTruthTable,
   cloneCircuit,
   evaluateCircuit,
+  gateTruthTable,
   nextFreeSlot,
   nodeLabel,
   rowsMatch,
@@ -55,12 +58,12 @@ import { cn } from "@/lib/utils";
 
 const STORAGE_KEY = "leou:simmulations:logic-gates:v1";
 const PROGRESS_EVENT = "leou:simmulations:progress";
+const GATE_DND_TYPE = "application/x-leou-gate";
 const LEVELS: LessonLevel[] = ["Beginner", "Intermediate", "Advanced"];
 
 const BOARD_W = 1120;
 const BOARD_H = 560;
 const NODE_W = 116;
-const NODE_H = 62;
 const CELL_X = 140;
 const CELL_Y = 100;
 
@@ -106,6 +109,14 @@ function outputPort(node: LogicNode) {
 function wirePath(from: { x: number; y: number }, to: { x: number; y: number }) {
   const bend = Math.max(45, Math.abs(to.x - from.x) * 0.45);
   return `M ${from.x} ${from.y} C ${from.x + bend} ${from.y}, ${to.x - bend} ${to.y}, ${to.x} ${to.y}`;
+}
+
+/** A dropped gate snaps to the nearest free grid cell. */
+function slotFromPoint(circuit: Circuit, point: { x: number; y: number }) {
+  const x = Math.max(0, Math.min(7, Math.round((point.x - 60) / CELL_X)));
+  const y = Math.max(0, Math.min(4, Math.round((point.y - 55) / CELL_Y)));
+  if (!circuit.nodes.some((node) => node.x === x && node.y === y)) return { x, y };
+  return nextFreeSlot(circuit);
 }
 
 type DragState = {
@@ -169,6 +180,7 @@ function LessonLab({ lesson, index, done, markDone, goTo }: LessonLabProps) {
   const [run, setRun] = useState<RunState | null>(null);
   const [speed, setSpeed] = useState(1);
   const [answer, setAnswer] = useState<number | null>(null);
+  const [showAllGates, setShowAllGates] = useState(false);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const dragRef = useRef<DragState | null>(null);
 
@@ -317,8 +329,8 @@ function LessonLab({ lesson, index, done, markDone, goTo }: LessonLabProps) {
     setNotice(null);
   }
 
-  function addGate(kind: GateKind) {
-    const slot = nextFreeSlot(circuit);
+  function addGate(kind: GateKind, at?: { x: number; y: number }) {
+    const slot = at ? slotFromPoint(circuit, at) : nextFreeSlot(circuit);
     const id = `${kind.toLowerCase()}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
     const sameKind = circuit.nodes.filter((node) => node.kind === kind).length + 1;
     setCircuit((prev) => ({
@@ -389,6 +401,7 @@ function LessonLab({ lesson, index, done, markDone, goTo }: LessonLabProps) {
 
   const activeStep = run?.steps[run.index] ?? null;
   const inputs = circuit.nodes.filter((node) => node.kind === "INPUT");
+  const selectedNode = circuit.nodes.find((node) => node.id === selected) ?? null;
   const resultBits = evaluation.outputs;
 
   return (
@@ -468,24 +481,45 @@ function LessonLab({ lesson, index, done, markDone, goTo }: LessonLabProps) {
           </section>
 
           <section className="rounded-2xl border border-border bg-card/60 p-3">
-            <p className="mb-2 flex items-center gap-2 px-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-              <Zap className="h-3.5 w-3.5 text-cyan-300" /> Gate palette
-            </p>
+            <div className="mb-2 flex items-center justify-between gap-2 px-1">
+              <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                <Zap className="h-3.5 w-3.5 text-cyan-300" /> Gate palette
+              </p>
+              <button
+                type="button"
+                aria-pressed={showAllGates}
+                onClick={() => setShowAllGates((prev) => !prev)}
+                className={cn(
+                  "rounded-md border px-1.5 py-0.5 text-[9px] font-bold transition-colors",
+                  showAllGates
+                    ? "border-primary/60 bg-primary/15 text-primary"
+                    : "border-border text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {showAllGates ? "All gates ✓" : "All gates"}
+              </button>
+            </div>
             <div className="grid grid-cols-3 gap-1.5">
-              {GATE_ORDER.filter((kind) => lesson.gates.includes(kind)).map((kind) => (
+              {GATE_ORDER.filter((kind) => showAllGates || lesson.gates.includes(kind)).map((kind) => (
                 <button
                   key={kind}
                   type="button"
                   onClick={() => addGate(kind)}
-                  title={`Add ${GATE_SPECS[kind].name}`}
-                  className="rounded-lg border border-border bg-background/60 px-1 py-2 text-[10px] font-bold text-foreground/80 transition-colors hover:border-primary/60 hover:bg-primary/10 hover:text-primary"
+                  draggable
+                  onDragStart={(event) => {
+                    event.dataTransfer.setData(GATE_DND_TYPE, kind);
+                    event.dataTransfer.effectAllowed = "copy";
+                  }}
+                  title={`Add ${GATE_SPECS[kind].name} — tap to place or drag onto the board`}
+                  className="rounded-lg border border-border bg-background/60 px-1 py-1.5 text-[10px] font-bold text-foreground/80 transition-colors hover:border-primary/60 hover:bg-primary/10 hover:text-primary"
                 >
-                  {GATE_SPECS[kind].short}
+                  <GateIcon kind={kind} className="mx-auto h-6 w-11" />
+                  <span className="mt-0.5 block">{GATE_SPECS[kind].short}</span>
                 </button>
               ))}
             </div>
             <p className="mt-2 px-1 text-[10px] leading-4 text-muted-foreground">
-              Tap a gate to place it, drag to move, click an output dot then an input dot to wire.
+              Tap a gate to place it or drag it onto the board. Drag gates to move them; click an output dot then an input dot to wire.
             </p>
           </section>
         </aside>
@@ -594,6 +628,17 @@ function LessonLab({ lesson, index, done, markDone, goTo }: LessonLabProps) {
                 onPointerMove={onBoardMove}
                 onPointerUp={onBoardUp}
                 onPointerCancel={onBoardUp}
+                onDragOver={(event) => {
+                  if (event.dataTransfer.types.includes(GATE_DND_TYPE)) {
+                    event.preventDefault();
+                    event.dataTransfer.dropEffect = "copy";
+                  }
+                }}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  const kind = event.dataTransfer.getData(GATE_DND_TYPE) as GateKind;
+                  if (GATE_ORDER.includes(kind)) addGate(kind, boardPoint(event));
+                }}
                 aria-label="Logic gate circuit board"
               >
                 <defs>
@@ -649,7 +694,6 @@ function LessonLab({ lesson, index, done, markDone, goTo }: LessonLabProps) {
                   const high = value === 1;
                   const active = activeNodeId === node.id;
                   const isSelected = selected === node.id;
-                  const color = high ? "#22d3ee" : node.kind === "INPUT" ? "#818cf8" : "#334155";
                   return (
                     <g
                       key={node.id}
@@ -657,19 +701,18 @@ function LessonLab({ lesson, index, done, markDone, goTo }: LessonLabProps) {
                       className="cursor-grab active:cursor-grabbing"
                       onPointerDown={(event) => startDrag(event, node)}
                     >
+                      {/* Invisible hit area keeps the old drag target while the visible block is a real gate symbol. */}
+                      <rect x={-60} y={-36} width={120} height={72} rx="14" fill="transparent" />
                       {active && (
-                        <rect x={-NODE_W / 2 - 8} y={-NODE_H / 2 - 8} width={NODE_W + 16} height={NODE_H + 16} rx="18"
+                        <rect x={-64} y={-40} width={128} height={80} rx="18"
                           fill="none" stroke="#fbbf24" strokeWidth="3" className="sim-glow" />
                       )}
-                      <rect
-                        x={-NODE_W / 2} y={-NODE_H / 2} width={NODE_W} height={NODE_H} rx="14"
-                        fill="#0b1426" stroke={isSelected ? "#f0abfc" : color} strokeWidth={isSelected ? 3 : 2}
-                      />
-                      <text y={-11} textAnchor="middle" fontSize="19" fontWeight="800" fill={high ? "#a5f3fc" : "#e2e8f0"}>
-                        {spec.short}
+                      <GateBody kind={node.kind} high={high} selected={isSelected} />
+                      <text y={-40} textAnchor="middle" fontSize="12" fontWeight="700" fill={high ? "#a5f3fc" : "#e2e8f0"}>
+                        {nodeLabel(node)}
                       </text>
-                      <text y={11} textAnchor="middle" fontSize="13" fill="#94a3b8">
-                        {nodeLabel(node)}{node.kind === "INPUT" || node.kind === "OUTPUT" ? ` = ${value}` : ""}
+                      <text y={42} textAnchor="middle" fontSize="11" fill="#94a3b8">
+                        {node.kind === "INPUT" || node.kind === "OUTPUT" ? `= ${value}` : spec.short}
                       </text>
                       {Array.from({ length: spec.inputs }, (_, i) => {
                         const port = inputPort(node, i, spec.inputs);
@@ -863,6 +906,52 @@ function LessonLab({ lesson, index, done, markDone, goTo }: LessonLabProps) {
                   </button>
                 ))}
               </div>
+            )}
+          </section>
+
+          <section className="rounded-2xl border border-border bg-card/60 p-4">
+            <p className="mb-3 flex items-center gap-2 text-sm font-semibold"><Binary className="h-4 w-4 text-cyan-300" /> Know your bits</p>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="rounded-xl border border-border bg-background/50 px-3 py-2">
+                <p className="font-mono text-2xl font-bold text-slate-400">0</p>
+                <p className="text-[11px] leading-4 text-muted-foreground">LOW · switch off · lamp dark</p>
+              </div>
+              <div className="rounded-xl border border-cyan-400/30 bg-cyan-400/[0.07] px-3 py-2">
+                <p className="font-mono text-2xl font-bold text-cyan-300">1</p>
+                <p className="text-[11px] leading-4 text-muted-foreground">HIGH · switch on · lamp glowing</p>
+              </div>
+            </div>
+            {selectedNode && !["INPUT", "OUTPUT"].includes(selectedNode.kind) ? (
+              <div className="mt-3 border-t border-border/70 pt-3">
+                <p className="mb-2 text-xs font-semibold">
+                  {GATE_SPECS[selectedNode.kind].name} · every combination
+                </p>
+                <table className="w-full border-collapse text-center font-mono text-[11px]">
+                  <thead>
+                    <tr className="text-muted-foreground">
+                      {Array.from({ length: GATE_SPECS[selectedNode.kind].inputs }, (_, i) => (
+                        <th key={i} className="border-b border-border px-2 py-1">{"ABC"[i]}</th>
+                      ))}
+                      <th className="border-b border-border px-2 py-1 text-cyan-300">OUT</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {gateTruthTable(selectedNode.kind).map((row, i) => (
+                      <tr key={i}>
+                        {row.map((bit, j) => (
+                          <td key={j} className={cn("border-b border-border/40 px-2 py-1 font-bold", bit ? "text-cyan-300" : "text-slate-500")}>
+                            {bit}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p className="mt-3 border-t border-border/70 pt-3 text-[11px] leading-4 text-muted-foreground">
+                Select a logic gate on the board to see its own 0 / 1 truth table.
+              </p>
             )}
           </section>
 

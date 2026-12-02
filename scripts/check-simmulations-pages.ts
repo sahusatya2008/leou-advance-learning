@@ -39,6 +39,8 @@ async function main() {
           "How your circuit is being run",
           "3D signal map",
           "Truth table",
+          "Know your bits",
+          "All gates",
           "The bit and the wire",
         ],
       },
