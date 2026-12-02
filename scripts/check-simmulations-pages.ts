@@ -42,7 +42,22 @@ async function main() {
           "Know your bits",
           "All gates",
           "The bit and the wire",
+          "Explore logic gates on your own",
         ],
+      },
+      {
+        path: "/dashboard/simmulations/logic-gates/workbooks",
+        needles: [
+          "Simmulations",
+          "My Workbooks",
+          "Your logic workbooks",
+          "Create a new workbook",
+          "Earlier workbooks",
+        ],
+      },
+      {
+        path: "/dashboard/simmulations/logic-gates/workbooks/wb-page-check",
+        needles: ["Simmulations", "Opening workbook"],
       },
     ];
 
@@ -62,6 +77,21 @@ async function main() {
     const location = anon.headers.get("location") ?? "";
     console.log(`anonymous: GET /dashboard/simmulations -> ${anon.status} ${location}`);
     if (anon.status < 300 || anon.status > 399 || !location.includes("/login")) failures++;
+
+    const anonWorkbooks = await fetch(`${BASE}/dashboard/simmulations/logic-gates/workbooks`, {
+      redirect: "manual",
+    });
+    const workbooksLocation = anonWorkbooks.headers.get("location") ?? "";
+    console.log(
+      `anonymous: GET /dashboard/simmulations/logic-gates/workbooks -> ${anonWorkbooks.status} ${workbooksLocation}`,
+    );
+    if (
+      anonWorkbooks.status < 300 ||
+      anonWorkbooks.status > 399 ||
+      !workbooksLocation.includes("/login")
+    ) {
+      failures++;
+    }
 
     console.log(failures === 0 ? "\nAll Simmulations page checks passed" : `\n${failures} checks failed`);
     if (failures > 0) process.exitCode = 1;

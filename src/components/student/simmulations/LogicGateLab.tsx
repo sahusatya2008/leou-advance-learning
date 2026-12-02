@@ -54,18 +54,24 @@ import {
   type GateKind,
   type LogicNode,
 } from "@/lib/simmulations/logicGates";
+import {
+  BOARD_H,
+  BOARD_W,
+  CELL_X,
+  CELL_Y,
+  NODE_W,
+  center,
+  inputPort,
+  outputPort,
+  slotFromPoint,
+  wirePath,
+} from "@/lib/simmulations/circuitBoard";
 import { cn } from "@/lib/utils";
 
 const STORAGE_KEY = "leou:simmulations:logic-gates:v1";
 const PROGRESS_EVENT = "leou:simmulations:progress";
 const GATE_DND_TYPE = "application/x-leou-gate";
 const LEVELS: LessonLevel[] = ["Beginner", "Intermediate", "Advanced"];
-
-const BOARD_W = 1120;
-const BOARD_H = 560;
-const NODE_W = 116;
-const CELL_X = 140;
-const CELL_Y = 100;
 
 function subscribeProgress(callback: () => void) {
   window.addEventListener(PROGRESS_EVENT, callback);
@@ -90,33 +96,6 @@ function getProgressSnapshot(): string {
 
 function getProgressServerSnapshot() {
   return "";
-}
-
-function center(node: LogicNode) {
-  return { x: 60 + node.x * CELL_X, y: 55 + node.y * CELL_Y };
-}
-
-function inputPort(node: LogicNode, index: number, count: number) {
-  const c = center(node);
-  return { x: c.x - NODE_W / 2, y: c.y + (index - (count - 1) / 2) * 24 };
-}
-
-function outputPort(node: LogicNode) {
-  const c = center(node);
-  return { x: c.x + NODE_W / 2, y: c.y };
-}
-
-function wirePath(from: { x: number; y: number }, to: { x: number; y: number }) {
-  const bend = Math.max(45, Math.abs(to.x - from.x) * 0.45);
-  return `M ${from.x} ${from.y} C ${from.x + bend} ${from.y}, ${to.x - bend} ${to.y}, ${to.x} ${to.y}`;
-}
-
-/** A dropped gate snaps to the nearest free grid cell. */
-function slotFromPoint(circuit: Circuit, point: { x: number; y: number }) {
-  const x = Math.max(0, Math.min(7, Math.round((point.x - 60) / CELL_X)));
-  const y = Math.max(0, Math.min(4, Math.round((point.y - 55) / CELL_Y)));
-  if (!circuit.nodes.some((node) => node.x === x && node.y === y)) return { x, y };
-  return nextFreeSlot(circuit);
 }
 
 type DragState = {
@@ -426,6 +405,12 @@ function LessonLab({ lesson, index, done, markDone, goTo }: LessonLabProps) {
             <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
               Build a real circuit, run it, and watch a rotating 3D signal map explain every gate on the way to the answer.
             </p>
+            <Link
+              href="/dashboard/simmulations/logic-gates/workbooks"
+              className="mt-4 inline-flex items-center gap-2 rounded-xl border border-cyan-400/40 bg-cyan-400/10 px-4 py-2.5 text-sm font-semibold text-cyan-100 transition-colors hover:bg-cyan-400/15"
+            >
+              <Sparkles className="h-4 w-4" /> Explore logic gates on your own
+            </Link>
           </div>
           <div className="w-full max-w-[240px]">
             <div className="mb-1 flex justify-between text-[11px] text-muted-foreground">

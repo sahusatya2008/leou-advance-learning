@@ -20,6 +20,7 @@ import {
   Swords,
   CircuitBoard,
   Binary,
+  BookOpen,
 } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { MobileNav } from "@/components/shell/MobileNav";
@@ -43,6 +44,11 @@ const nav = [
         href: "/dashboard/simmulations/logic-gates",
         label: "Logic Gates",
         icon: Binary,
+      },
+      {
+        href: "/dashboard/simmulations/logic-gates/workbooks",
+        label: "My Workbooks",
+        icon: BookOpen,
       },
     ],
   },
@@ -76,12 +82,16 @@ export function StudentSidebar() {
         </div>
         <nav className="flex-1 space-y-1 overflow-y-auto p-3">
           {nav.map((item) => {
-            const childActive =
-              item.children?.some(
+            const matchingChildren =
+              item.children?.filter(
                 (child) =>
                   pathname === child.href ||
                   pathname.startsWith(`${child.href}/`),
-              ) ?? false;
+              ) ?? [];
+            // The longest matching path wins, so /workbooks highlights only itself.
+            const activeChildHref =
+              [...matchingChildren].sort((a, b) => b.href.length - a.href.length)[0]?.href ?? null;
+            const childActive = matchingChildren.length > 0;
             const active =
               !childActive &&
               (item.exact
@@ -106,9 +116,7 @@ export function StudentSidebar() {
                   <div className="mb-1 ml-5 space-y-1 border-l border-border pl-2">
                     {item.children.map((child) => {
                       const ChildIcon = child.icon;
-                      const isChildActive =
-                        pathname === child.href ||
-                        pathname.startsWith(`${child.href}/`);
+                      const isChildActive = pathname === child.href ? true : child.href === activeChildHref;
                       return (
                         <Link
                           key={child.href}

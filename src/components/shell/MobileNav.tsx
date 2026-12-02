@@ -117,12 +117,15 @@ export function MobileNav({ items, title }: { items: NavItem[]; title: string })
             </div>
             <nav className="flex-1 space-y-1 overflow-y-auto p-3">
               {items.map((item) => {
-                const childActive =
-                  item.children?.some(
+                const matchingChildren =
+                  item.children?.filter(
                     (child) =>
                       pathname === child.href ||
                       pathname.startsWith(`${child.href}/`),
-                  ) ?? false;
+                  ) ?? [];
+                const activeChildHref =
+                  [...matchingChildren].sort((a, b) => b.href.length - a.href.length)[0]?.href ?? null;
+                const childActive = matchingChildren.length > 0;
                 const active = !childActive && isActive(item);
                 return (
                   <div key={item.href}>
@@ -142,16 +145,16 @@ export function MobileNav({ items, title }: { items: NavItem[]; title: string })
                       <div className="mb-1 ml-6 space-y-1 border-l border-border pl-3">
                         {item.children.map((child) => {
                           const ChildIcon = child.icon;
-                          const childActive = pathname === child.href || pathname.startsWith(`${child.href}/`);
+                          const isChildActive = pathname === child.href ? true : child.href === activeChildHref;
                           return (
                             <Link
                               key={child.href}
                               href={child.href}
-                              aria-current={childActive ? "page" : undefined}
+                              aria-current={isChildActive ? "page" : undefined}
                               onClick={() => setOpen(false)}
                               className={cn(
                                 "flex min-h-10 items-center gap-2 rounded-lg px-2.5 py-2 text-[13px] font-medium transition-colors",
-                                childActive
+                                isChildActive
                                   ? "bg-primary/15 text-primary"
                                   : "text-muted-foreground hover:bg-secondary hover:text-foreground"
                               )}

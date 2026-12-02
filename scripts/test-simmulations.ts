@@ -23,6 +23,20 @@ import {
   type GateKind,
   type TruthRow,
 } from "@/lib/simmulations/logicGates";
+import {
+  WORKBOOKS_STORAGE_KEY,
+  binaryWord,
+  circuitExpression,
+  createWorkbook,
+  deleteWorkbook,
+  duplicateWorkbook,
+  getWorkbook,
+  readWorkbooks,
+  sanitizeCircuit,
+  sanitizeWorkbook,
+  saveWorkbook,
+  writeWorkbooks,
+} from "@/lib/simmulations/logicWorkbooks";
 
 let checks = 0;
 let failures = 0;
@@ -163,6 +177,123 @@ check("next slot avoids occupied cells", (() => {
   const slot = nextFreeSlot(full.starter);
   return !full.starter.nodes.some((node) => node.x === slot.x && node.y === slot.y);
 })());
+
+// 8. Free-build workbooks: storage validation, expressions and binary helpers.
+const wbCircuit: Circuit = {
+  nodes: [
+    { id: "a", kind: "INPUT", x: 0, y: 0, value: 1, label: "A" },
+    { id: "b", kind: "INPUT", x: 0, y: 2, value: 0, label: "B" },
+    { id: "g", kind: "AND", x: 2, y: 1 },
+    { id: "o", kind: "OUTPUT", x: 4, y: 1 },
+  ],
+  wires: [
+    { id: "w1", from: "a", to: "g", input: 0 },
+    { id: "w2", from: "b", to: "g", input: 1 },
+    { id: "w3", from: "g", to: "o", input: 0 },
+  ],
+};
+check("expression renders AND as A·B", circuitExpression(wbCircuit)[0] === "(A·B)");
+check("expression follows input order on the board", circuitExpression({
+  ...wbCircuit,
+  nodes: [
+    { id: "a", kind: "INPUT", x: 0, y: 0, value: 1 },
+    { id: "b", kind: "INPUT", x: 0, y: 2, value: 0 },
+    { id: "g", kind: "OR", x: 2, y: 1 },
+    { id: "o", kind: "OUTPUT", x: 4, y: 1 },
+  ],
+  wires: [
+    { id: "w1", from: "a", to: "g", input: 0 },
+    { id: "w2", from: "b", to: "g", input: 1 },
+    { id: "w3", from: "g", to: "o", input: 0 },
+  ],
+})[0] === "(A+B)");
+check("missing socket reads as 0", circuitExpression({
+  ...wbCircuit,
+  wires: wbCircuit.wires.filter((wire) => wire.id !== "w2"),
+})[0] === "(A·0)");
+check("no output means no expression", circuitExpression({ nodes: [wbCircuit.nodes[0]!], wires: [] }).length === 0);
+check("binary word reads 1011 as 11", (() => {
+  const word = binaryWord([1, 0, 1, 1]);
+  return word.binary === "1011" && word.decimal === 11;
+})());
+check("empty binary word is 0", (() => {
+  const word = binaryWord([]);
+  return word.binary === "0" && word.decimal === 0;
+})());
+
+// Hostile localStorage data must be repaired, never trusted.
+const sanitized = sanitizeCircuit({
+  nodes: [
+    { id: "a", kind: "INPUT", x: -5, y: 99, value: 1, label: "x".repeat(80) },
+    { id: "a", kind: "OUTPUT", x: 1, y: 1 },
+    { id: "b", kind: "EVIL", x: 1, y: 1 },
+    { id: "c", kind: "NOT", x: 3.6, y: 2.2 },
+  ],
+  wires: [
+    { id: "w1", from: "a", to: "c", input: 0 },
+    { id: "w2", from: "a", to: "c", input: 0 },
+    { id: "w3", from: "missing", to: "c", input: 0 },
+    { id: "w4", from: "c", to: "missing", input: 0 },
+  ],
+});
+check("sanitizer drops duplicate node ids", sanitized.nodes.filter((node) => node.id === "a").length === 1);
+check("sanitizer drops unknown gate kinds", !sanitized.nodes.some((node) => node.id === "b"));
+check("sanitizer clamps coordinates", sanitized.nodes.find((node) => node.id === "a")!.x === 0 && sanitized.nodes.find((node) => node.id === "a")!.y === 4);
+check("sanitizer trims long labels", (sanitized.nodes.find((node) => node.id === "a")!.label ?? "").length === 24);
+check("sanitizer keeps only one wire per socket", sanitized.wires.length === 1);
+check("sanitizer drops wires to unknown gates", sanitized.wires.every((wire) => wire.from === "a" && wire.to === "c"));
+check("sanitizer rejects junk workbooks", sanitizeWorkbook({ name: "no id" }) === null);
+check("sanitizer falls back to a default name", sanitizeWorkbook({ id: "w", name: "   ", circuit: {} })!.name === "Untitled circuit");
+
+const first = createWorkbook("  My circuit  ");
+const second = createWorkbook("Another");
+check("new workbook starts empty", first.circuit.nodes.length === 0 && first.circuit.wires.length === 0);
+check("new workbook keeps the typed name", first.name === "My circuit");
+check("workbook ids are unique", first.id !== second.id);
+first.circuit = cloneCircuit(wbCircuit);
+const copy = duplicateWorkbook(first);
+check("duplicate gets a fresh id", copy.id !== first.id);
+check("duplicate copies the circuit", copy.circuit.nodes.length === first.circuit.nodes.length && copy.circuit.wires.length === first.circuit.wires.length);
+copy.circuit.nodes[0]!.value = 0;
+check("duplicate circuit is not shared", first.circuit.nodes[0]!.value === 1);
+
+// Storage round-trip with a fake browser, so save/open/delete order is covered.
+const store = new Map<string, string>();
+const fakeWindow = {
+  localStorage: {
+    getItem: (key: string) => store.get(key) ?? null,
+    setItem: (key: string, value: string) => { store.set(key, value); },
+    removeItem: (key: string) => { store.delete(key); },
+  },
+  dispatchEvent: () => true,
+  addEventListener: () => {},
+  removeEventListener: () => {},
+};
+(globalThis as unknown as { window: unknown }).window = fakeWindow;
+try {
+  writeWorkbooks([]);
+  check("empty storage reads as an empty list", readWorkbooks().length === 0);
+  saveWorkbook(first);
+  check("saved workbook can be opened again", getWorkbook(first.id)?.name === "My circuit");
+  const renamed = { ...getWorkbook(first.id)!, name: "Renamed" };
+  saveWorkbook(renamed);
+  check("saving an existing id updates instead of duplicating", readWorkbooks().length === 1 && getWorkbook(first.id)?.name === "Renamed");
+  saveWorkbook(second);
+  check("two workbooks survive together", readWorkbooks().length === 2);
+  check("list is sorted newest first", (() => {
+    const sorted = writeWorkbooks([
+      { ...first, updatedAt: "2020-01-01T00:00:00.000Z" },
+      { ...second, updatedAt: "2024-01-01T00:00:00.000Z" },
+    ]);
+    return sorted[0]!.id === second.id && sorted[1]!.id === first.id;
+  })());
+  deleteWorkbook(first.id);
+  check("deleting removes only that workbook", readWorkbooks().length === 1 && getWorkbook(first.id) === null);
+  store.set(WORKBOOKS_STORAGE_KEY, "{not json");
+  check("corrupt storage recovers to an empty list", readWorkbooks().length === 0);
+} finally {
+  delete (globalThis as unknown as { window?: unknown }).window;
+}
 
 console.log(`\n${checks - failures}/${checks} checks passed`);
 if (failures > 0) process.exitCode = 1;
