@@ -480,6 +480,7 @@ export async function gateStudentPractical(input: {
       subjectId: true,
       topic: true,
       status: true,
+      restrictedStudentIds: true,
       batch: {
         select: {
           isActive: true,
@@ -495,6 +496,8 @@ export async function gateStudentPractical(input: {
   if (!assignment.batch.isActive || !assignment.batch.classRoom.isActive)
     return { ok: false, status: 404, error: "Practical not found." };
   if (assignment.batch.students.length === 0) return { ok: false, status: 404, error: "Practical not found." };
+  if (assignment.restrictedStudentIds.length > 0 && !assignment.restrictedStudentIds.includes(studentProfileId))
+    return { ok: false, status: 404, error: "Practical not found." };
 
   // Entitlement: same rule as assessments, on the assignment bucket.
   const services = await getActiveServices(input.userId);
@@ -543,6 +546,7 @@ export async function listStudentPracticals(userId: string): Promise<StudentPrac
     },
     orderBy: { updatedAt: "desc" },
     select: {
+      restrictedStudentIds: true,
       id: true,
       title: true,
       topic: true,
@@ -571,6 +575,7 @@ export async function listStudentPracticals(userId: string): Promise<StudentPrac
   const services = await getActiveServices(userId);
 
   return assignments
+    .filter((a) => a.restrictedStudentIds.length === 0 || a.restrictedStudentIds.includes(studentProfileId))
     .filter((a) => assessmentTopicAllowed(services, "ASSIGNMENT", a.topic, a.subjectId))
     .map((a) => ({
       id: a.id,

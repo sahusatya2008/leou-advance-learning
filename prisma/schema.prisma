@@ -910,6 +910,9 @@ model PracticalAssignment {
   title        String
   instructions String?
   status       PracticalStatus @default(DRAFT)
+  // When non-empty, only these students (StudentProfile IDs) can see this
+  // practical. Empty means every eligible batch student (the default).
+  restrictedStudentIds String[] @default([])
   createdAt    DateTime        @default(now())
   updatedAt    DateTime        @updatedAt
   createdBy    String?

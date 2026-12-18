@@ -46,31 +46,49 @@ type Line = { kind: "in" | "out" | "err" | "sys"; text: string };
 const VERY_IMPORTANT_TAG = "very-important";
 
 /**
- * The chapter's practical set is one set holding two blocks of exercises (the
- * schema allows one set per batch/subject/chapter), so the sidebar groups the
- * questions by the block tag they carry instead of listing them flat. A block
- * keeps the order its questions have in the set, which is the order the sheets
- * are written in.
+ * Group questions in the sidebar by a "block" tag. Known tags get a friendly
+ * label; unknown tags still get a home so a new chapter (e.g. Lists) works
+ * without touching this component.
  */
-const BLOCKS = [
-  { tag: "while-loop", label: "While loop", hint: "condition-driven loops" },
-  { tag: "for-loop", label: "For loop", hint: "range() and iteration" },
-] as const;
-
 type Block = { tag: string; label: string; hint: string };
 
-/** Anything without one of the known block tags still gets a home. */
-const OTHER_BLOCK: Block = { tag: "other", label: "Other questions", hint: "mixed practice" };
+const KNOWN_BLOCKS: Block[] = [
+  { tag: "while-loop", label: "While loop", hint: "condition-driven loops" },
+  { tag: "for-loop", label: "For loop", hint: "range() and iteration" },
+  { tag: "list-set-1", label: "Set 1 · List basics", hint: "meaning, indexing, nested lists" },
+  { tag: "list-set-2", label: "Set 2 · Traversing & functions", hint: "loops, built-ins, list programs" },
+  { tag: "list-set-3", label: "Set 3 · Methods & operations", hint: "append, extend, sort, slicing" },
+  { tag: "list-set-4", label: "Set 4 · Practice programs", hint: "count, swap, min/max, palindrome" },
+  { tag: "list-set-5", label: "Set 5 · More programs", hint: "search, flatten, split, sublists" },
+];
 
-/** Block labels used on the tag chips, so a student reads "For loop" rather
- *  than the raw `for-loop` tag. */
+const OTHER_BLOCK: Block = { tag: "other", label: "Questions", hint: "practice set" };
+
 const BLOCK_LABELS = new Map<string, string>([
-  ...BLOCKS.map((b) => [b.tag, b.label] as const),
+  ...KNOWN_BLOCKS.map((b) => [b.tag, b.label] as const),
   ["loop", "Loop"],
+  ["list", "List"],
 ]);
 
+const KNOWN_TAGS = new Set(KNOWN_BLOCKS.map((b) => b.tag));
+
 function blockOf(tags: string[]): Block {
-  return BLOCKS.find((b) => tags.includes(b.tag)) ?? OTHER_BLOCK;
+  const tag = tags.find((t) => KNOWN_TAGS.has(t));
+  if (tag) return KNOWN_BLOCKS.find((b) => b.tag === tag) ?? OTHER_BLOCK;
+  return OTHER_BLOCK;
+}
+
+function blocksPresent(questions: { tags: string[] }[]): Block[] {
+  const seen = new Set<string>();
+  const out: Block[] = [];
+  for (const q of questions) {
+    const b = blockOf(q.tags);
+    if (!seen.has(b.tag)) {
+      seen.add(b.tag);
+      out.push(b);
+    }
+  }
+  return out.length ? out : [OTHER_BLOCK];
 }
 
 /**
@@ -176,17 +194,16 @@ export function PracticalWorkspace({ practical }: { practical: StudentPracticalD
   // Questions keep their global index so the panel and the block list stay in
   // step; blocks only slice the list, they never renumber it.
   const groups = useMemo(() => {
-    const order = [...BLOCKS.map((b) => b.tag), OTHER_BLOCK.tag];
+    const order = blocksPresent(questions);
     const byTag = new Map<string, { block: Block; items: { item: (typeof questions)[number]; index: number }[] }>();
+    for (const block of order) byTag.set(block.tag, { block, items: [] });
     questions.forEach((item, i) => {
       const block = blockOf(item.tags);
       const group = byTag.get(block.tag) ?? { block, items: [] };
       group.items.push({ item, index: i });
       byTag.set(block.tag, group);
     });
-    return order
-      .map((tag) => byTag.get(tag))
-      .filter((g): g is NonNullable<typeof g> => Boolean(g && g.items.length));
+    return order.map((block) => byTag.get(block.tag)).filter((g): g is NonNullable<typeof g> => Boolean(g && g.items.length));
   }, [questions]);
 
   const q = questions[index];
@@ -418,7 +435,7 @@ function QuestionPanel({
             </Badge>
           )}
           {question.tags
-            .filter((t) => t !== VERY_IMPORTANT_TAG && !BLOCKS.some((b) => b.tag === t))
+            .filter((t) => t !== VERY_IMPORTANT_TAG && !KNOWN_TAGS.has(t))
             .map((t) => (
               <Badge key={t} variant="outline">
                 {BLOCK_LABELS.get(t) ?? t}

@@ -33,9 +33,12 @@ export default async function StudentPracticalPage({
             <ArrowLeft className="h-4 w-4" /> All practicals
           </Link>
         </Button>
-        <h1 className="mt-2 text-2xl font-bold tracking-tight">{p.title}</h1>
-        <p className="text-sm text-muted-foreground">
-          {p.subjectName} · {p.topic} · {p.className} · {p.batchName}
+        <p className="mt-3 text-xs font-semibold tracking-[0.18em] text-indigo-300">
+          {p.topic.toLowerCase() === "lists" ? "LIST" : p.topic} chapter
+        </p>
+        <h1 className="mt-1 text-2xl font-bold tracking-tight">{p.title}</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {p.subjectName} · {p.className} · {p.batchName}
         </p>
       </div>
 
